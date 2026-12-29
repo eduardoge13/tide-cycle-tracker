@@ -6,6 +6,7 @@ import { useNav } from '../lib/nav';
 import { useStore } from '../lib/store';
 import type { AppData, ThemePreference } from '../lib/types';
 import { Card, ConfirmDialog, Field, Icon, Notice, PrivacyNote, ScreenHeader, Segmented } from '../components/ui';
+import { DownloadDamaged } from '../components/DownloadDamaged';
 
 const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'Automático' },
@@ -18,7 +19,7 @@ function hasAnyData(d: AppData) {
 }
 
 export function SettingsScreen() {
-  const { data, prediction, today, updateSettings, replaceAll, deleteEverything, loadDemo, storageStatus, markBackedUp } = useStore();
+  const { data, prediction, today, updateSettings, replaceAll, deleteEverything, loadDemo, storageStatus, damaged, markBackedUp } = useStore();
   const { notify, go } = useNav();
   const fileRef = useRef<HTMLInputElement>(null);
   const [pendingImport, setPendingImport] = useState<AppData | null>(null);
@@ -97,6 +98,16 @@ export function SettingsScreen() {
           </Notice>
         )}
       </Card>
+
+      {damaged !== null && storageStatus !== 'corrupt' && (
+        <Card>
+          <h2 className="h-card">Datos que no se pudieron leer</h2>
+          <p className="muted small">
+            Siguen apartados en este teléfono. Descárgalos para revisarlos o recuperarlos; «Borrar todo» también los elimina.
+          </p>
+          <DownloadDamaged />
+        </Card>
+      )}
 
       <Card className="privacy-card">
         <h2 className="h-card">

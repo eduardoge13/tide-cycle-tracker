@@ -90,6 +90,11 @@ export async function shareRecords(data: AppData, prediction: Prediction, today:
     }
   }
 
+  downloadFile(json, fileName);
+  return 'downloaded';
+}
+
+export function downloadFile(json: string, fileName: string): void {
   const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
@@ -98,7 +103,6 @@ export async function shareRecords(data: AppData, prediction: Prediction, today:
   a.click();
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return 'downloaded';
 }
 
 const DAY_MS = 86_400_000;
