@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { todayISO, type ISODate } from './dates';
 import { evaluatePrediction, predict, type Prediction } from './prediction';
 import { estimateLutealLength, predictOvulation, type OvulationForecast } from './ovulation';
-import { clearData, getDefaultStore, loadData, saveData, type LoadResult } from './storage';
+import { clearData, damagedText, getDefaultStore, loadData, saveData, STORAGE_KEY, type LoadResult } from './storage';
 import { buildDemoData } from './demo';
 import { emptyData, type AppData, type DayLog, type PeriodEntry, type PredictionCheck, type Scale5, type Settings } from './types';
 
@@ -15,6 +15,8 @@ interface StoreValue {
   ovulation: OvulationForecast;
   storageStatus: LoadResult['status'];
   saveFailed: boolean;
+  /** Original text of data the app couldn't read; null when there is none. */
+  damaged: string | null;
   addPeriod(input: PeriodInput): { entry: PeriodEntry; check: PredictionCheck | null };
   updatePeriod(id: string, input: PeriodInput): void;
   deletePeriod(id: string): void;
@@ -76,15 +78,43 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(initial.data);
   const [storageStatus, setStorageStatus] = useState(initial.status);
   const [saveFailed, setSaveFailed] = useState(false);
+  // What came from storage needs no saving: writing it back would overwrite unreadable data or another window's.
+  const loadedRef = useRef(initial.data);
   const today = useToday();
 
   useEffect(() => {
-    // Don't overwrite unreadable (corrupt) data until the user changes something.
-    if (data === initial.data) return;
+    if (data === loadedRef.current) return;
     setSaveFailed(!saveData(storeRef.current, data));
     if (storageStatus === 'corrupt' || storageStatus === 'empty') setStorageStatus('ok');
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    // If the last save failed, this window holds the only copy of what was logged: keep it.
+    if (saveFailed) return;
+    const reload = () => {
+      const stored = loadData(storeRef.current);
+      if (stored.status === 'corrupt' || stored.status === 'unavailable') return;
+      loadedRef.current = stored.data;
+      setData(stored.data);
+      setStorageStatus(stored.status);
+    };
+    // Another window saved. `key` is null when it cleared the whole storage.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY || e.key === null) reload();
+    };
+    // A suspended window can miss that event, so read again when it comes back to the foreground.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') reload();
+    };
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [saveFailed]);
+
+  const damaged = useMemo(() => damagedText(storeRef.current), [data, storageStatus]); // eslint-disable-line react-hooks/exhaustive-deps
   const prediction = useMemo(() => predictFor(data, today), [data, today]);
   const ovulation = useMemo(
     () => predictOvulation(prediction, estimateLutealLength(data.periods, data.dayLogs)),
@@ -179,6 +209,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ovulation,
     storageStatus,
     saveFailed,
+    damaged,
     addPeriod,
     updatePeriod,
     deletePeriod,

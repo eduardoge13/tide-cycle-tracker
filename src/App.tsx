@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavContext, type Nav, type Route } from './lib/nav';
 import { useStore } from './lib/store';
+import { DownloadDamaged } from './components/DownloadDamaged';
 import { Icon, Notice, Toast, type IconName, type ToastState } from './components/ui';
 import { Dashboard } from './screens/Dashboard';
 import { CalendarScreen } from './screens/CalendarScreen';
@@ -123,8 +124,10 @@ export function App() {
           )}
           {storageStatus === 'corrupt' && (
             <Notice tone="error">
-              No se pudieron leer los datos guardados en este teléfono, así que la app empezó vacía. Todavía no se han
-              borrado. Importa un respaldo en Ajustes, o empieza a registrar para reemplazarlos.
+              No se pudieron leer los datos guardados en este teléfono, así que la app empezó vacía. No se han borrado:
+              quedan apartados aunque sigas usando la app, y también puedes descargarlos en Ajustes. Si tienes un
+              respaldo, impórtalo ahí mismo.
+              <DownloadDamaged />
             </Notice>
           )}
           {saveFailed && <Notice tone="error">No se pudo guardar en este teléfono. El almacenamiento puede estar lleno o bloqueado. Envíate una copia ahora.</Notice>}

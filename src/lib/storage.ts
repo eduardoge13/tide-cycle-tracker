@@ -1,7 +1,8 @@
 /**
  * Local persistence.
  *
- * - One versioned key in localStorage. Nothing else is stored anywhere.
+ * - One versioned key in localStorage, plus RESCUE_KEY: the original text of
+ *   data we couldn't read, set aside before the first save replaces it.
  * - `migrate` upgrades older shapes step by step; add a function to
  *   MIGRATIONS (and bump CURRENT_VERSION) whenever the schema changes.
  * - `parseAppData` validates untrusted input (imports, or storage edited by
@@ -24,6 +25,7 @@ import {
 import { MAX_NOTES } from './validation';
 
 export const STORAGE_KEY = 'cycleTracker:v1';
+export const RESCUE_KEY = 'cycleTracker:rescate';
 export const CURRENT_VERSION = 1;
 export const EXPORT_APP_ID = 'tide-cycle-tracker';
 
@@ -277,6 +279,9 @@ export function loadData(store: KeyValueStore | null): LoadResult {
 export function saveData(store: KeyValueStore | null, data: AppData): boolean {
   if (!store) return false;
   try {
+    // Unreadable data is copied aside first. If that copy doesn't fit it throws, and the original stays put.
+    const damaged = damagedText(store);
+    if (damaged !== null && damaged !== store.getItem(RESCUE_KEY)) store.setItem(RESCUE_KEY, damaged);
     store.setItem(STORAGE_KEY, JSON.stringify(data));
     return true;
   } catch {
@@ -284,9 +289,18 @@ export function saveData(store: KeyValueStore | null, data: AppData): boolean {
   }
 }
 
+/** The original text of data the app couldn't read, whether or not a save has replaced it yet. */
+export function damagedText(store: KeyValueStore | null): string | null {
+  const stored = loadData(store);
+  const rescued = store?.getItem(RESCUE_KEY) ?? null;
+  if (stored.status !== 'corrupt' || rescued?.includes(stored.raw)) return rescued;
+  return rescued ? `${rescued}\n${stored.raw}` : stored.raw;
+}
+
 export function clearData(store: KeyValueStore | null): void {
   try {
     store?.removeItem(STORAGE_KEY);
+    store?.removeItem(RESCUE_KEY);
   } catch {
     /* ignore */
   }
